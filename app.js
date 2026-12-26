@@ -49,6 +49,17 @@ function renderGames(games) {
     card.href = game.rootPlaceId ? `https://www.roblox.com/games/${encodeURIComponent(game.rootPlaceId)}` : "https://www.roblox.com";
     card.target = "_blank";
     card.rel = "noopener noreferrer";
+    if (game.thumbnailUrl) {
+      const thumbnail = document.createElement("img");
+      thumbnail.className = "game-thumbnail";
+      thumbnail.src = game.thumbnailUrl;
+      thumbnail.alt = "";
+      thumbnail.loading = "lazy";
+      thumbnail.onerror = () => thumbnail.remove();
+      card.append(thumbnail);
+    }
+    const details = document.createElement("div");
+    details.className = "game-details";
     const info = document.createElement("div");
     info.className = "game-info";
     const title = document.createElement("b");
@@ -59,7 +70,8 @@ function renderGames(games) {
     const visits = document.createElement("span");
     visits.className = "game-visits";
     visits.textContent = `Visits  ${formatNumber(game.placeVisits)}`;
-    card.append(info, visits);
+    details.append(info, visits);
+    card.append(details);
     list.append(card);
   }
 }
