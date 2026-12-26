@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
-  "name": "robloxpulse-api",
+  "name": "robloxpulse",
   "main": "worker.js",
   "compatibility_date": "2026-12-26"
 }
