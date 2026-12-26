@@ -1,7 +1,4 @@
-const PROXY = "https://proxy.cors.dev/";
-const USER_SEARCH_API = "https://users.roblox.com/v1/users/search";
-const USER_API = "https://users.roblox.com/v1/users/";
-const AVATAR_API = "https://thumbnails.roblox.com/v1/users/avatar-headshot";
+const API_BASE = "https://robloxpulse.s-sawano-2025.workers.dev";
 
 const form = document.querySelector("#search-form");
 const input = document.querySelector("#username-input");
@@ -23,59 +20,28 @@ function formatDate(value) {
   }).format(date);
 }
 
-// Roblox Web API responses do not provide browser CORS headers.
-// This proxy is used only for public GET requests; never send secrets or cookies.
-async function getJson(url) {
-  const response = await fetch(PROXY + url);
-  if (response.status === 429) {
-    throw new Error("アクセスが集中しています。少し待ってから再検索してください。");
-  }
-  if (!response.ok) {
-    throw new Error(`API通信エラー (${response.status})`);
-  }
-  return response.json();
-}
-
 async function searchPlayer(username) {
-  const searchUrl = new URL(USER_SEARCH_API);
-  searchUrl.search = new URLSearchParams({ keyword: username, limit: "10" });
-  const search = await getJson(searchUrl.href);
+  const url = new URL("/api/search", API_BASE);
+  url.searchParams.set("username", username);
 
-  const users = Array.isArray(search.data) ? search.data : [];
-  const found = users.find(user =>
-    (user.name || "").toLowerCase() === username.toLowerCase()
-  );
-
-  if (!found) {
-    throw new Error("完全一致するユーザーが見つかりません。正確なユーザー名を確認してください。");
-  }
-
-  const profileUrl = USER_API + encodeURIComponent(found.id);
-  const avatarUrl = new URL(AVATAR_API);
-  avatarUrl.search = new URLSearchParams({
-    userIds: String(found.id),
-    size: "150x150",
-    format: "Png",
-    isCircular: "false"
+  const response = await fetch(url, {
+    method: "GET",
+    headers: { "Accept": "application/json" }
   });
 
-  const [profile, avatarData] = await Promise.all([
-    getJson(profileUrl),
-    getJson(avatarUrl.href).catch(error => {
-      console.warn("Avatar could not be loaded:", error);
-      return { data: [] };
-    })
-  ]);
-
-  return {
-    found,
-    profile,
-    avatarUrl: avatarData.data?.[0]?.imageUrl || ""
-  };
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || `API通信エラー (${response.status})`);
+  }
+  if (!data.profile || !data.found) {
+    throw new Error("APIからプロフィール情報を受け取れませんでした。");
+  }
+  return data;
 }
 
 function renderProfile(data) {
-  const { found, profile, avatarUrl } = data;
+  const { found, profile, avatarUrl, presence } = data;
+
   document.querySelector("#display-name").textContent =
     profile.displayName || found.displayName || found.name;
   document.querySelector("#username").textContent = "@" + (profile.name || found.name);
@@ -93,13 +59,21 @@ function renderProfile(data) {
     `https://www.roblox.com/users/${profile.id}/profile`;
   document.querySelector("#verified").classList.toggle("hidden", !profile.hasVerifiedBadge);
 
-  const presence = document.querySelector("#presence-status");
+  const presenceStatus = document.querySelector("#presence-status");
   const presenceNote = document.querySelector("#presence-note");
-  if (presence && presenceNote) {
-    presence.textContent = "未取得";
-    presence.className = "presence-locked";
-    presenceNote.textContent =
-      "オンライン状況の取得は別の認証対応が必要です。ログインCookieやAPIキーは入力しないでください。";
+
+  if (presence?.available && Number.isInteger(presence.userPresenceType)) {
+    const statuses = ["Offline", "Online", "In Game", "In Studio"];
+    presenceStatus.textContent = statuses[presence.userPresenceType] || "Unknown";
+    presenceStatus.className = presence.userPresenceType === 0
+      ? "presence-locked"
+      : "presence-online";
+    presenceNote.textContent = presence.lastLocation || "Roblox Presence";
+  } else {
+    presenceStatus.textContent = "未取得";
+    presenceStatus.className = "presence-locked";
+    presenceNote.textContent = presence?.message ||
+      "Robloxのオンライン状況APIは認証が必要です。ログインCookieやAPIキーをここに入力しないでください。";
   }
 
   result.classList.remove("hidden");
@@ -113,7 +87,7 @@ form.addEventListener("submit", async (event) => {
   button.disabled = true;
   button.textContent = "Searching...";
   result.classList.add("hidden");
-  showMessage("Robloxの公開プロフィールを検索しています...");
+  showMessage("RobloxPulse APIで検索しています...");
 
   try {
     const data = await searchPlayer(username);
