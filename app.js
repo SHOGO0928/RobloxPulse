@@ -66,6 +66,11 @@ function renderProfile(data) {
   document.querySelector("#avatar").src = avatarUrl;
   document.querySelector("#profile-link").href = `https://www.roblox.com/users/${profile.id}/profile`;
   document.querySelector("#verified").classList.toggle("hidden", !profile.hasVerifiedBadge);
+  const presence = document.querySelector("#presence-status");
+  const presenceNote = document.querySelector("#presence-note");
+  presence.textContent = "取得できません";
+  presence.className = "presence-locked";
+  presenceNote.textContent = "2026年12月14日以降、Presence APIは認証必須です。現在のOpen Cloud APIキーはこのAPIに対応していません。";
   result.classList.remove("hidden");
 }
 
