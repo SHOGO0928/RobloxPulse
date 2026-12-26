@@ -45,12 +45,33 @@ export default {
         const response = await fetch(gamesUrl, { headers: { Accept: "application/json" } });
         if (!response.ok) return json({ error: "公開ゲームの取得に失敗しました。", upstreamStatus: response.status }, 502);
         const result = await response.json();
-        return json({ games: (result.data || []).map(game => ({
+        const games = result.data || [];
+        let iconMap = {};
+        if (games.length) {
+          try {
+            const iconUrl = new URL("https://thumbnails.roblox.com/v1/games/icons");
+            iconUrl.search = new URLSearchParams({
+              universeIds: games.map(game => game.id).join(","),
+              size: "256x144",
+              format: "Png",
+              isCircular: "false"
+            });
+            const iconResponse = await fetch(iconUrl, { headers: { Accept: "application/json" } });
+            if (iconResponse.ok) {
+              const iconData = await iconResponse.json();
+              iconMap = Object.fromEntries((iconData.data || []).map(icon => [icon.targetId, icon.imageUrl]));
+            }
+          } catch {
+            // Thumbnails are optional; keep the game list available if this request fails.
+          }
+        }
+        return json({ games: games.map(game => ({
           id: game.id,
           rootPlaceId: game.rootPlaceId,
           name: game.name || "名称未設定",
           description: game.description || "",
-          placeVisits: Number.isFinite(game.placeVisits) ? game.placeVisits : null
+          placeVisits: Number.isFinite(game.placeVisits) ? game.placeVisits : null,
+          thumbnailUrl: iconMap[game.id] || ""
         })) });
       } catch {
         return json({ error: "ゲーム情報の取得中に通信エラーが発生しました。" }, 502);
